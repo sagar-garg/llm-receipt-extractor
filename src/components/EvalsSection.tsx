@@ -1,10 +1,13 @@
+import { useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  Eraser,
   Gauge,
   GitCompare,
   Scale,
   ScrollText,
+  SlidersHorizontal,
   TrendingDown,
 } from "lucide-react";
 
@@ -34,6 +37,18 @@ const calib: { c: number; a: number }[] = [
   { c: 0.7, a: 0.81 },
   { c: 0.8, a: 0.93 },
   { c: 0.97, a: 0.98 },
+];
+
+// ILLUSTRATIVE triage distribution. No real per-item confidence distribution is
+// published, so the per-bin COUNTS (mass) are synthetic — like the demo's
+// receipts. The shape is anchored to the real measured points: at conf >= 0.8
+// the confident-and-wrong rate works out to ~2.6%, matching the eval.
+const triageBins: { conf: number; mass: number; acc: number }[] = [
+  { conf: 0.95, mass: 0.45, acc: 0.99 },
+  { conf: 0.85, mass: 0.30, acc: 0.95 },
+  { conf: 0.75, mass: 0.12, acc: 0.88 },
+  { conf: 0.55, mass: 0.08, acc: 0.75 },
+  { conf: 0.30, mass: 0.05, acc: 0.55 },
 ];
 
 const plateau = [
@@ -106,6 +121,75 @@ const catchMeta = {
   hard: { label: "both wrong", cls: "text-rose-300" },
 } as const;
 
+const Tile = ({ value, label, tone, highlight }: { value: string; label: string; tone: string; highlight?: boolean }) => (
+  <div className={`rounded-lg border p-3 text-center ${highlight ? "border-rose-300/40 bg-rose-300/[0.08]" : "border-white/10 bg-black/20"}`}>
+    <div className={`text-2xl font-bold ${tone}`}>{value}</div>
+    <p className="mt-1 text-[11px] leading-4 text-white/55">{label}</p>
+  </div>
+);
+
+function TriageSlider() {
+  const [t, setT] = useState(0.8);
+  const accepted = triageBins.filter((b) => b.conf >= t);
+  const acceptMass = accepted.reduce((s, b) => s + b.mass, 0);
+  const acceptErr = accepted.reduce((s, b) => s + b.mass * (1 - b.acc), 0);
+  const autoAccept = Math.round(acceptMass * 100);
+  const confWrong = acceptMass > 0 ? (acceptErr / acceptMass) * 100 : 0;
+  const atMeasured = Math.abs(t - 0.8) < 0.006;
+  return (
+    <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.055] p-6">
+      <h3 className="mb-1 flex items-center gap-2 text-lg font-semibold">
+        <SlidersHorizontal className="h-5 w-5 text-cyan-200" /> Make the triage tradeoff playable
+      </h3>
+      <p className="mb-5 max-w-3xl text-sm leading-6 text-white/55">
+        A calibrated confidence score turns one number — the auto-accept threshold — into a real lever. Drag it: raise
+        the bar and fewer wrong values slip through, but more correct ones get sent to a human. This is the decision
+        the calibration curve exists to inform.
+      </p>
+      <div className="grid items-center gap-6 lg:grid-cols-[1fr_1.15fr]">
+        <div>
+          <div className="mb-2 flex items-baseline justify-between">
+            <span className="text-sm text-white/60">auto-accept threshold</span>
+            <span className="font-mono text-lg text-cyan-100">{t.toFixed(2)}</span>
+          </div>
+          <input
+            type="range"
+            min={0.3}
+            max={0.97}
+            step={0.01}
+            value={t}
+            onChange={(e) => setT(parseFloat(e.target.value))}
+            className="w-full accent-cyan-400"
+            aria-label="auto-accept confidence threshold"
+          />
+          <div className="mt-1 flex justify-between text-[10px] text-white/35">
+            <span>accept more (riskier)</span>
+            <span>accept less (safer)</span>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <Tile value={`${autoAccept}%`} label="auto-accepted" tone="text-cyan-100" />
+          <Tile value={`${100 - autoAccept}%`} label="routed to a human" tone="text-amber-200" />
+          <Tile
+            value={`${confWrong.toFixed(1)}%`}
+            label={atMeasured ? "confident-wrong — measured @0.80" : "confident-wrong (of accepted)"}
+            tone="text-rose-200"
+            highlight={atMeasured}
+          />
+        </div>
+      </div>
+      <p className="mt-4 flex items-start gap-2 rounded-md border border-amber-300/20 bg-amber-300/[0.05] p-3 text-xs leading-5 text-white/55">
+        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-amber-300" />
+        <span>
+          Illustrative. The shape is anchored to the real measured points — at the 0.80 threshold the confident-wrong
+          rate is the actual <strong className="text-white/80">~2.6%</strong> from the eval — but the per-bin counts are
+          synthetic, like this demo's receipts. It shows the <em>tradeoff</em>, not a published distribution.
+        </span>
+      </p>
+    </div>
+  );
+}
+
 const EvalsSection = () => (
   <section id="evals" className="mt-16">
     <div className="mb-2 flex items-center gap-3">
@@ -126,6 +210,51 @@ const EvalsSection = () => (
           <p className="mt-2 text-sm leading-6 text-white/65">{s.label}</p>
         </div>
       ))}
+    </div>
+
+    {/* the denoising lesson — why the first accuracy number was a lie */}
+    <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.055] p-6">
+      <h3 className="mb-1 flex items-center gap-2 text-lg font-semibold">
+        <Eraser className="h-5 w-5 text-cyan-200" /> Why the first accuracy number was a lie
+      </h3>
+      <p className="mb-4 max-w-3xl text-sm leading-6 text-white/55">
+        Naively scoring "model correct = reviewer marked it correct" put{" "}
+        <span className="font-mono text-white/80">invoice_number</span> accuracy at{" "}
+        <strong className="text-rose-200">~43%</strong>. That was wrong. About half the reviewer "fixes" were no-op
+        rewrites — the model wrote <span className="font-mono text-white/80">INV31061</span>, the reviewer retyped{" "}
+        <span className="font-mono text-white/80">INV031061</span> (a leading zero a tolerant comparator treats as
+        identical). Counting every keystroke as a model error turned data-entry behavior into fake model failures.
+      </p>
+      <div className="grid items-center gap-5 sm:grid-cols-[1.1fr_0.9fr]">
+        <div className="space-y-3">
+          <div>
+            <div className="mb-1 flex items-center justify-between text-xs">
+              <span className="text-white/60">scored by reviewer <em>status</em></span>
+              <span className="font-mono text-rose-200">~43%</span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/30">
+              <div className="h-full rounded-full bg-rose-400/70" style={{ width: "43%" }} />
+            </div>
+          </div>
+          <div>
+            <div className="mb-1 flex items-center justify-between text-xs">
+              <span className="text-white/60">truth resolved by <em>value</em></span>
+              <span className="font-mono text-emerald-300">~97%</span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/30">
+              <div className="h-full rounded-full bg-emerald-400/70" style={{ width: "97%" }} />
+            </div>
+          </div>
+          <p className="text-xs leading-5 text-white/45">
+            Overall accuracy moved <strong className="text-white/70">~78% → ~91%</strong> the same way — by fixing the{" "}
+            <em>scorer</em>, not the model.
+          </p>
+        </div>
+        <div className="rounded-md border border-cyan-300/20 bg-cyan-300/[0.06] p-3 text-sm leading-6 text-white/75">
+          The bug wasn't the model — it was the ground-truth resolution conflating human behavior with model error.
+          Cleaning that <em>is</em> most of what eval engineering is.
+        </div>
+      </div>
     </div>
 
     <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -175,6 +304,9 @@ const EvalsSection = () => (
         </p>
       </div>
     </div>
+
+    {/* interactive: the triage tradeoff the calibration curve informs */}
+    <TriageSlider />
 
     <div className="mt-4 grid gap-4 lg:grid-cols-2">
       {/* plateau */}
