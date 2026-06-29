@@ -23,6 +23,7 @@ import {
   Workflow,
 } from "lucide-react";
 import ConsensusDemo from "./components/ConsensusDemo";
+import EvalsSection from "./components/EvalsSection";
 
 const REPO_URL = "https://github.com/sagar-garg/llm-receipt-extractor";
 const PORTFOLIO_URL = "https://sagargarg.meterhead.in";
@@ -424,6 +425,9 @@ const App = () => {
             </div>
           </div>
         </section>
+
+        {/* Evals — measured results from the reviewed batch */}
+        <EvalsSection />
 
         {/* For engineers (collapsible) */}
         <section className="mt-16">
