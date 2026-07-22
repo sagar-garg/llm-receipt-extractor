@@ -1,0 +1,30 @@
+%% How provenance lands in the final workbook. For every extracted field, the
+%% deliverable records each source's value, which source won, and which sources
+%% agree — so a reviewer judges *trust*, not just reads a number.
+flowchart LR
+    subgraph IN["Inputs per field f"]
+        FG["f | gpt"]
+        FS["f | sonnet"]
+        FC["f | csv"]
+        FH["f | human"]
+        FD["f | decision<br/>(re-check)"]
+    end
+
+    FG --> MERGE
+    FS --> MERGE
+    FC --> MERGE
+    FH --> MERGE
+    FD --> MERGE
+
+    MERGE["Precedence resolve<br/>human_recheck &gt; consensus &gt; human_prior &gt; gpt"]
+    MERGE --> FINAL["f  (FINAL value)"]
+    MERGE --> SRC["f | src  (where it came from)"]
+    MERGE --> AGREE["f | agreeswith  (e.g. S+C+D)"]
+    MERGE --> EQ["f | gpt=sonnet  (yes / NO)"]
+
+    FINAL --> WB[("Provenance workbook<br/>items · receipts · summary tabs")]
+    SRC --> WB
+    AGREE --> WB
+    EQ --> WB
+
+    WB --> USE["Reviewer filters:<br/>needs_recheck=TRUE ·<br/>agreeswith blank (pure human entry) ·<br/>gpt=sonnet=NO (model disagreement)"]

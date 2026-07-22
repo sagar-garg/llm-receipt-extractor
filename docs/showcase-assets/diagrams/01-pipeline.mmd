@@ -1,0 +1,36 @@
+%% End-to-end pipeline. Four checkpointed stages + a human-in-the-loop review
+%% loop, then a consensus QA second pass. JSONL is written between stages so a
+%% downstream change never forces an expensive LLM re-run.
+flowchart TD
+    A[("Source ledger<br/>(488 receipts: handwritten + printed)")] --> B
+
+    subgraph S1["1 · Dedupe + Download"]
+        B["Dedupe by image<br/>(host, id) — one call per unique image"] --> C["Download<br/>(skip if already on disk)"]
+    end
+
+    C -->|manifest.csv| D
+
+    subgraph S2["2 · Extract (vision LLM)"]
+        D["Preprocess image<br/>(sniff · render · crop · sharpen)"] --> E["Azure OpenAI<br/>strict function-calling<br/>1 tool call per line item"]
+        E --> F["Per-field:<br/>value · raw_value · confidence · reasoning"]
+    end
+
+    F -->|raw_extractions.jsonl| G
+
+    subgraph S3["3 · Validate + Normalize"]
+        G["Config-driven rules<br/>(units · currency · names · invoice)"] --> H["Deterministic — no LLM"]
+    end
+
+    H --> I
+
+    subgraph S4["4 · Score + Triage"]
+        I["Calibrated confidence<br/>multi-item → cap 0.5 → forced review"] --> J["Flag every field vs the human sheet"]
+    end
+
+    J -->|Excel + review.html| K{{"Human visual review"}}
+    K -->|feedback.jsonl| L["Merge"]
+    L --> M[["Consensus QA layer<br/>(see 04-consensus-qa)"]]
+    M --> N([Final provenance workbook])
+
+    classDef ckpt fill:#eef,stroke:#557,stroke-width:1px;
+    class C,F,H,J ckpt;

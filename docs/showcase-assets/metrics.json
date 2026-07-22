@@ -1,0 +1,83 @@
+{
+  "$comment": "Structured metrics for rendering stat cards. Every number is traceable to the project's internal design docs. No dollar cost is published (the cost ledger had a logging bug; exact call counts are reported instead). Domain is anonymized.",
+  "project": {
+    "title": "Vision-LLM Document Extraction with a Consensus QA Layer",
+    "slug": "azure-openai-document-processing",
+    "role": "Sole designer & engineer",
+    "status": "Shipped (batch deliverable)"
+  },
+  "headline_stats": [
+    { "label": "Receipts in source ledger", "value": 488, "context": "handwritten + printed, multi-year" },
+    { "label": "Receipts in final reconciled set", "value": 408, "context": "247 handwritten + 161 printed" },
+    { "label": "Line items extracted", "value": 802, "context": "one row per product per receipt" },
+    { "label": "Multi-item receipts", "value": "53%", "context": "215 receipts list >1 product (up to 6)" },
+    { "label": "Structured fields per line item", "value": "9–10", "context": "value + raw_value + confidence + reasoning each" },
+    { "label": "Genuine second-opinion catches", "value": 90, "context": "across 9 review chunks" }
+  ],
+  "accuracy_journey": {
+    "note": "Field-level accuracy on a stratified smoke set. There was no trusted ground truth on the first pass, so this is a directional measure, not a final score.",
+    "points": [
+      { "stage": "Legacy baseline", "value": "~57%", "detail": "prior single-file extraction, 40-receipt sample" },
+      { "stage": "After 5 prompt iterations", "value": "~89%", "detail": "plateaued; each new rule fixed one failure mode and reopened another" },
+      { "stage": "Decision", "value": "Stop tuning prompt", "detail": "fix image quality + change model; accept the model-class ceiling; ship a confidence cap instead of chasing a vanity number" }
+    ]
+  },
+  "qa_layer": {
+    "sources_reconciled": 4,
+    "source_list": ["Original vision model", "Independent second model", "Human-entered sheet", "Prior human review"],
+    "handwritten_doubtful_through_second_model": 218,
+    "review_chunks": 9,
+    "genuine_catches_total": 90,
+    "genuine_catches_by_chunk": [11, 12, 21, 24, 8, 6, 3, 4, 1],
+    "receipts_flagged_for_recheck": 153,
+    "prior_human_field_verdicts": 4192,
+    "prior_human_receipts_reviewed": 243,
+    "human_recheck_decisions_applied": 97,
+    "catch_classes": [
+      "Impossible human-typed year (e.g. a year far outside the data range)",
+      "Dropped/transposed digit on a total (order-of-magnitude error)",
+      "Invoice-number digit misread",
+      "Multi-item collapse (item-count mismatch between models)",
+      "Buyer-name handwriting misread"
+    ]
+  },
+  "duplicate_detection": {
+    "potential_duplicates": 56,
+    "duplicate_groups": 26,
+    "signals": ["identical image bytes (SHA-256)", "invoice number + date", "content: buyer + date + total"],
+    "policy": "Flag and suggest; never auto-delete. A bare invoice+date match (booklet numbers legitimately repeat) is flagged but never dropped."
+  },
+  "cost_control": {
+    "note": "Cost was a design constraint. No dollar figure is published (ledger logging bug); call counts are exact.",
+    "levers": [
+      "Dedupe by image before any model call",
+      "On-disk response cache keyed by image hash + prompt version + deployment, storing raw tool calls",
+      "Second-opinion model run via a subscription agent (no metered per-call cost)",
+      "Arithmetic-voter re-extraction dropped once it stopped earning its API cost"
+    ],
+    "metered_api_calls_for_consensus_build": "<30"
+  },
+  "image_pipeline": {
+    "max_longest_side_px_default": 2048,
+    "max_longest_side_px_hi_res": 6000,
+    "max_jpeg_bytes": 4194304,
+    "pdf_render_dpi": 300,
+    "steps": ["magic-byte file sniffing", "PDF→image render", "resize", "autocrop", "autocontrast", "unsharp mask", "progressive JPEG encode"]
+  },
+  "engineering_signals": {
+    "documented_failure_modes_catalogued": 8,
+    "confidence_cap_on_multi_item": 0.5,
+    "structured_output": "strict function-calling, parallel tool calls (one call per line item)",
+    "checkpointing": "JSONL between every stage; downstream changes never re-call the LLM",
+    "domain_rules": "config-driven (YAML), pipeline code is region-agnostic"
+  },
+  "stack": [
+    "Azure OpenAI (vision + function calling)",
+    "Independent second vision model (Claude-class)",
+    "Python 3.11+",
+    "Pydantic v2",
+    "Pillow / pypdfium2",
+    "pandas / openpyxl",
+    "Standalone HTML + localStorage review tool"
+  ]
+}

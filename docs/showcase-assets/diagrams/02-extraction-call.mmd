@@ -1,0 +1,28 @@
+%% A single extraction call: from one image file to N structured line items.
+%% Shows where preprocessing, the response cache, function-calling fan-out, and
+%% the multi-item confidence cap sit.
+flowchart TD
+    F["Receipt file<br/>(.jpg / .png / .pdf / mislabeled .bin)"] --> SNIFF["Sniff true type by magic bytes"]
+    SNIFF -->|pdf| PDF["Render page 1 @ 300 DPI<br/>(pypdfium2)"]
+    SNIFF -->|image| IMG["Decode (tolerate truncation)"]
+    PDF --> PRE
+    IMG --> PRE
+    PRE["Resize ≤2048px · autocrop · autocontrast<br/>· unsharp · JPEG ≤4MB"] --> SHA["sha256(jpeg bytes)"]
+
+    SHA --> CACHEQ{"Cache hit?<br/>key = imgHash | promptVer | model"}
+    CACHEQ -->|yes| CACHED["Load raw tool calls<br/>(0 API cost)"]
+    CACHEQ -->|no| CALL["Azure OpenAI vision call<br/>tool_choice=required<br/>parallel_tool_calls=true"]
+    CALL --> SAVE["Save raw tool calls to cache"]
+    SAVE --> PARSE
+    CACHED --> PARSE
+
+    PARSE["Validate each tool call<br/>(Pydantic; drop malformed)"] --> N{"How many line items?"}
+    N -->|1| ONE["Keep model confidences"]
+    N -->|">1 (fan-out)"| CAP["Cap every field confidence ≤ 0.5<br/>→ route to human review"]
+    ONE --> OUT([Line items → JSONL])
+    CAP --> OUT
+
+    classDef warn fill:#fee,stroke:#a55,stroke-width:1px;
+    class CAP warn;
+    classDef good fill:#efe,stroke:#5a5,stroke-width:1px;
+    class CACHED good;

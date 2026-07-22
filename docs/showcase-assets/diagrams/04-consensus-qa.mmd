@@ -1,0 +1,39 @@
+%% The consensus QA layer. Four sources are reconciled per field on the doubtful
+%% subset. The key rule: a second-model-vs-human disagreement KEEPS the human
+%% value but flags it for re-check — the system never silently overrules a person.
+flowchart TD
+    subgraph SRC["Four sources (per field)"]
+        G["Model A<br/>(original extraction)"]
+        S["Model B<br/>(independent re-read)"]
+        C["Human sheet<br/>(legacy spreadsheet)"]
+        H["Prior human review"]
+    end
+
+    G --> RES
+    S --> RES
+    C --> RES
+    H --> RES
+
+    RES{"Resolve field<br/>(fuzzy-matched: spelling /<br/>unit / currency variants ≠ conflict)"}
+
+    RES -->|"human reviewed this field"| HV{"Model B agrees<br/>with human?"}
+    HV -->|yes| HC[["human_confirmed"]]
+    HV -->|no| SVH[["sonnet_vs_human<br/>keep human · FLAG re-check"]]
+
+    RES -->|"not human-reviewed"| AV{"Models A & B agree?"}
+    AV -->|yes| RM[["resolved_models"]]
+    AV -->|no| CV{"A or B matches sheet?"}
+    CV -->|yes| RC[["resolved_csv"]]
+    CV -->|no| HQ[["→ human re-check queue"]]
+
+    HC --> FIN
+    RM --> FIN
+    RC --> FIN
+    SVH --> RQ([Re-check queue])
+    HQ --> RQ
+    RQ --> FIN([Final value + provenance<br/>which sources agree])
+
+    classDef flag fill:#fee,stroke:#a55,stroke-width:1px;
+    class SVH,HQ,RQ flag;
+    classDef ok fill:#efe,stroke:#5a5,stroke-width:1px;
+    class HC,RM,RC ok;

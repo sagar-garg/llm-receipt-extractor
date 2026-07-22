@@ -1,0 +1,27 @@
+%% How a receipt is triaged. The design goal is "no confident-wrong value reaches
+%% the accounting sheet" — so structural uncertainty (multi-item) and
+%% model-vs-sheet conflict both route to a human, regardless of raw confidence.
+flowchart TD
+    R["Extracted receipt"] --> M{"Multi-item?<br/>(>1 line item)"}
+    M -->|yes| CAP["All field confidences capped ≤ 0.5"]
+    M -->|no| KEEP["Model confidences kept"]
+
+    CAP --> CMP
+    KEEP --> CMP
+
+    CMP{"Field agrees with<br/>human sheet?"}
+    CMP -->|"agrees · high conf"| AUTO[["Auto-accept"]]
+    CMP -->|"disagrees, or conf < threshold"| Q[["Doubtful set<br/>→ consensus QA"]]
+    CMP -->|"human-flagged earlier"| Q
+
+    AUTO --> OUT([Final value])
+    Q --> OUT
+
+    classDef warn fill:#fee,stroke:#a55,stroke-width:1px;
+    classDef good fill:#efe,stroke:#5a5,stroke-width:1px;
+    class CAP,Q warn;
+    class AUTO good;
+
+    %% LCA-critical fields (quantity, units, delivery_date, total_price) use the
+    %% strictest thresholds; secondary fields (buyer, seller, invoice, currency)
+    %% are looser.
