@@ -25,6 +25,7 @@ import {
 import ConsensusDemo from "./components/ConsensusDemo";
 import EvalsSection from "./components/EvalsSection";
 import AgentSection from "./components/AgentSection";
+import ProductionSection from "./components/ProductionSection";
 
 const REPO_URL = "https://github.com/sagar-garg/llm-receipt-extractor";
 const PORTFOLIO_URL = "https://sagargarg.meterhead.in";
@@ -179,7 +180,7 @@ resp = client.chat.completions.create(
 const faqs = [
   {
     q: "What was the final accuracy?",
-    a: "There's no single honest number, and claiming one would be a red flag. The existing spreadsheet was the thing being verified, not a trusted label set — so there was nothing to score against on the first pass. What I can report: a stratified smoke set improved from a ~57% legacy baseline to nearly 90% before plateauing, and the consensus layer produced around 90 genuine catches of real errors. The reviewed output is now being promoted to a benchmark so future changes can be scored.",
+    a: "Early on there was no single honest number — the existing spreadsheet was the thing being verified, not a trusted label set, so there was nothing to score against. That changed once the human-reviewed batch became a benchmark. Measured against it: ~91% model accuracy on the full reviewed set (~92% on the priority fields), with a ~2.6% confident-and-wrong rate at confidence ≥ 0.8 and ECE ≈ 0.05. The sharper finding is what the same benchmark revealed about the trusted hand-typed sheet — it was ~40% wrong overall. The full breakdown is in the Evals section above.",
   },
   {
     q: "Why two models instead of one good one?",
@@ -432,6 +433,9 @@ const App = () => {
 
         {/* Agent experiment — what agency buys, measured */}
         <AgentSection />
+
+        {/* chapter 2 — productionizing and handover */}
+        <ProductionSection />
 
         {/* For engineers (collapsible) */}
         <section className="mt-16">
